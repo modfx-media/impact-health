@@ -8,7 +8,8 @@ import {
   isDevPushBatch,
   type DevPushMarkerRow,
 } from "../../lib/cms/dev-push-marker";
-import { SEO_MIGRATION_NAME } from "../../migrations/seo-meta-sql";
+import { assertMigrationDirectory } from "../../lib/cms/migration-files";
+import { SEO_MIGRATION_NAME } from "../../lib/cms/seo-meta-sql";
 import { shouldMigrateDuringProductionBuild } from "../../lib/cms/schema-mode";
 
 const here = path.dirname(fileURLToPath(import.meta.url));
@@ -155,6 +156,10 @@ export async function migrateProductionDatabase(): Promise<void> {
   if (markers.length > 0) {
     throw new Error(formatDevPushRefusal(markers));
   }
+
+  // Payload readMigrationFiles imports every .ts/.js in migrations/ except index.
+  // Refuse before that import if a helper file is in the directory.
+  assertMigrationDirectory(path.join(repoRoot, "migrations"));
 
   await runPayloadMigrate();
 

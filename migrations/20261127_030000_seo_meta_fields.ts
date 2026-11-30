@@ -1,6 +1,6 @@
 import { sql } from "@payloadcms/db-vercel-postgres";
 import type { MigrateDownArgs, MigrateUpArgs } from "@payloadcms/db-vercel-postgres";
-import { assertAdditiveMigration, downStatements, upStatements } from "./seo-meta-sql";
+import { assertAdditiveMigration, downStatements, upStatements } from "../lib/cms/seo-meta-sql";
 
 /**
  * Applied once by `payload migrate` in the Vercel production build, before
