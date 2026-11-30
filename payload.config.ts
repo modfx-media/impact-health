@@ -18,16 +18,12 @@ import { Footer } from "@/globals/Footer";
 import { SiteSettings } from "@/globals/SiteSettings";
 import { corsOrigins, getServerURL, normalizeCmsPath, publicPath } from "@/lib/cms/urls";
 import { cmsDatabaseUrl } from "@/lib/cms/env";
+import { shouldPushSchema, shouldRunProdMigrations } from "@/lib/cms/schema-mode";
 
 import { scheduledPublishPlugin } from "./scheduled-publish";
 import { migrations } from "./migrations";
 const filename = fileURLToPath(import.meta.url);
 const dirname = path.dirname(filename);
-
-const disablePush =
-  Boolean(process.env.VERCEL) ||
-  process.env.CMS_IMPORT_APPLY === "1" ||
-  process.env.PAYLOAD_PUSH === "false";
 
 const databaseUrl = cmsDatabaseUrl();
 const localDatabase = /localhost|127\.0\.0\.1/.test(databaseUrl);
@@ -63,11 +59,14 @@ export default buildConfig({
     },
     // Neon hosts need the websocket driver. A throwaway local Postgres does not.
     forceUseVercelPostgres: !localDatabase,
-    push: !disablePush,
+    // push writes payload_migrations.batch = -1. That row makes migrate()
+    // prompt, which hangs static generation. Production never pushes.
+    push: shouldPushSchema(process.env),
     migrationDir: path.resolve(dirname, "migrations"),
-    // Preview builds also set NODE_ENV=production. Only the production
-    // deployment applies migrations, via prodMigrations during that build.
-    prodMigrations: process.env.VERCEL_ENV === "production" ? migrations : undefined,
+    // Runtime production init can apply pending migrations. `next build`
+    // workers must not: scripts/cms/production-build.ts runs `payload migrate`
+    // once before spawning `next build`.
+    prodMigrations: shouldRunProdMigrations(process.env) ? migrations : undefined,
   }),
   sharp,
   plugins: [
