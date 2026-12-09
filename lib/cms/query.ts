@@ -1,9 +1,10 @@
-import { getPayload } from "payload";
+import { getPayload, type Where } from "payload";
 import config from "@payload-config";
 import { draftMode } from "next/headers";
 import { normalizeCmsPath } from "@/lib/cms/urls";
 import { cmsDatabaseUrl } from "@/lib/cms/env";
 import { withCMS } from "@/lib/cms/safe";
+import { isLivePost, publicPostQuery } from "@/lib/cms/live-post";
 
 export type RoutedCollection = "pages" | "posts" | "staff" | "area-pages";
 
@@ -52,16 +53,29 @@ export async function queryRoutedContentByPath(
     const { isEnabled } = await draftMode();
 
     for (const collection of collections) {
+      const pathWhere: Where = { path: { equals: cmsPath } };
+      const query =
+        collection === "posts"
+          ? publicPostQuery({ draft: isEnabled, where: pathWhere })
+          : { draft: isEnabled, overrideAccess: isEnabled, where: pathWhere };
       const result = await payload.find({
         collection,
-        where: { path: { equals: cmsPath } },
+        where: query.where,
         limit: 1,
         depth: 2,
-        draft: isEnabled,
-        overrideAccess: isEnabled,
+        draft: query.draft,
+        overrideAccess: query.overrideAccess,
       });
       const doc = result.docs[0] as unknown as RoutedDoc | undefined;
-      if (doc) return { collection, doc };
+      if (!doc) continue;
+      if (
+        collection === "posts" &&
+        !isEnabled &&
+        !isLivePost(doc as { _status?: string | null; publishDate?: string | null })
+      ) {
+        continue;
+      }
+      return { collection, doc };
     }
     return null;
   }, null);

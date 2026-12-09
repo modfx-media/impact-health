@@ -1,9 +1,15 @@
 import type { Metadata } from "next";
 import { CMSRoute } from "@/components/cms/CMSRoute";
+import { RenderRoutedContent } from "@/components/cms/RenderRoutedContent";
 import { cmsMetadata } from "@/lib/cms/metadata";
 import type { ReactNode } from "react";
 import { notFound } from "next/navigation";
+import { draftMode } from "next/headers";
+import { connection } from "next/server";
 import { blogPosts, formatBlogDate, REMOVED_BLOG_SLUGS } from "@/lib/blog-posts";
+import { isDatabaseTimeout, isLivePost } from "@/lib/cms/live-post";
+import { findLivePostBySlug, findLivePostSlugs } from "@/lib/cms/query-live-posts";
+import type { RoutedDoc } from "@/lib/cms/query";
 import { blogPostSchemas } from "@/lib/blog-schema";
 import { getPublishedBlogPost, getPublishedBlogSlugs } from "@/lib/ranked/posts";
 import { rankedPostSchema } from "@/lib/ranked/schema";
@@ -102,8 +108,31 @@ const contentBySlug: Record<string, ReactNode[]> = {
 };
 
 export async function generateStaticParams() {
-  const slugs = await getPublishedBlogSlugs().catch(() => blogPosts.map((post) => post.slug));
-  return slugs.map((slug) => ({ slug }));
+  const fallback = blogPosts
+    .filter((post) => !REMOVED_BLOG_SLUGS.has(post.slug))
+    .map((post) => ({ slug: post.slug }));
+  try {
+    const [ranked, cms] = await Promise.all([
+      getPublishedBlogSlugs().catch((error) => {
+        console.error("[blog] static params", error);
+        return fallback.map((entry) => entry.slug);
+      }),
+      findLivePostSlugs(),
+    ]);
+    if (!cms.ok) {
+      console.error("[cms] static params", cms.error);
+      if (!isDatabaseTimeout(cms.error)) throw cms.error;
+    }
+    const slugs = new Set<string>([...ranked, ...(cms.ok ? cms.slugs : [])]);
+    for (const slug of REMOVED_BLOG_SLUGS) slugs.delete(slug);
+    return [...slugs].map((slug) => ({ slug }));
+  } catch (error) {
+    if (isDatabaseTimeout(error)) {
+      console.error("[blog] static params timed out", error);
+      return fallback;
+    }
+    throw error;
+  }
 }
 
 export async function generateMetadata({
@@ -179,25 +208,52 @@ async function BlogPostPage({
     );
   }
 
-  const post = published;
-  if (!post || post.sections.length === 0) notFound();
+  if (published && published.sections.length > 0) {
+    const post = published;
+    return (
+      <PageLayout
+        title={post.h1}
+        eyebrow="Blog"
+        intro={post.intro}
+        image={{ src: post.coverImage, alt: post.coverAlt }}
+        breadcrumbs={[{ label: "Blog", href: "/blog/" }, { label: post.title }]}
+        schema={rankedPostSchema(post)}
+        afterContent={<ServicesOverview />}
+      >
+        <p className="!mt-0 text-sm font-semibold tracking-wide text-brand-teal uppercase">
+          {formatBlogDate(post.publishDate)} &middot; Impact Health &amp; Wellness Team
+        </p>
+        {rankedArticleNodes(post)}
+      </PageLayout>
+    );
+  }
 
+  const cmsPost = await loadLiveCmsPost(slug);
   return (
-    <PageLayout
-      title={post.h1}
-      eyebrow="Blog"
-      intro={post.intro}
-      image={{ src: post.coverImage, alt: post.coverAlt }}
-      breadcrumbs={[{ label: "Blog", href: "/blog/" }, { label: post.title }]}
-      schema={rankedPostSchema(post)}
-      afterContent={<ServicesOverview />}
-    >
-      <p className="!mt-0 text-sm font-semibold tracking-wide text-brand-teal uppercase">
-        {formatBlogDate(post.publishDate)} &middot; Impact Health &amp; Wellness Team
-      </p>
-      {rankedArticleNodes(post)}
-    </PageLayout>
+    <RenderRoutedContent
+      doc={cmsPost as unknown as RoutedDoc}
+      collection="posts"
+    />
   );
+}
+
+async function loadLiveCmsPost(slug: string) {
+  const { isEnabled } = await draftMode();
+  let loaded = await findLivePostBySlug(slug, isEnabled);
+  if (!loaded.ok && isDatabaseTimeout(loaded.error)) {
+    console.error("[cms] blog post lookup timed out", slug, loaded.error);
+    // Stop prerendering so a timeout cannot be cached as notFound() or fail the build.
+    // The lookup runs again on the request.
+    await connection();
+    loaded = await findLivePostBySlug(slug, isEnabled);
+  }
+  if (!loaded.ok) {
+    console.error("[cms] blog post lookup failed", slug, loaded.error);
+    const error = loaded.error;
+    throw error instanceof Error ? error : new Error("Blog post lookup failed");
+  }
+  if (!loaded.doc || (!isEnabled && !isLivePost(loaded.doc))) notFound();
+  return loaded.doc;
 }
 
 export default async function CmsWrappedBlogPostPage({

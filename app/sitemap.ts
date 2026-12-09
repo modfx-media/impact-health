@@ -1,5 +1,7 @@
 import type { MetadataRoute } from "next";
 import { getPublishedBlogPosts } from "@/lib/ranked/posts";
+import { REMOVED_BLOG_SLUGS } from "@/lib/blog-posts";
+import { getCmsPublishedPosts } from "@/lib/cms/listed-posts";
 import { staffMembers } from "@/lib/staff-data";
 import { SITE_URL } from "@/lib/site";
 import {
@@ -22,6 +24,12 @@ import {
 export const revalidate = 300;
 const BASE_URL = SITE_URL;
 
+function safeSitemapDate(value: string, preferred?: Date): Date {
+  if (preferred && !Number.isNaN(preferred.getTime())) return preferred;
+  const parsed = new Date(value);
+  return Number.isNaN(parsed.getTime()) ? new Date() : parsed;
+}
+
 export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   const [excluded, cmsDates] = await Promise.all([
     cmsSitemapExclusions(),
@@ -36,16 +44,31 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
       lastModified: cmsDates.get(path) ?? new Date(),
     }));
 
-  const publishedPosts = await getPublishedBlogPosts().catch(() => []);
+  const [publishedPosts, cmsPosts] = await Promise.all([
+    getPublishedBlogPosts().catch(() => []),
+    getCmsPublishedPosts({ draft: false }),
+  ]);
   const blogEntries: MetadataRoute.Sitemap = publishedPosts
     .filter((post) => !excluded.has(`/blog/${post.slug}/`))
     .map((post) => {
       const path = `/blog/${post.slug}/`;
       return {
         url: `${BASE_URL}${path}`,
-        lastModified: cmsDates.get(path) ?? new Date(post.publishDate),
+        lastModified: safeSitemapDate(post.publishDate, cmsDates.get(path)),
       };
     });
+
+  const seenBlogUrls = new Set(blogEntries.map((entry) => entry.url));
+  for (const post of cmsPosts) {
+    if (!post.slug || REMOVED_BLOG_SLUGS.has(post.slug)) continue;
+    const path = publicPath(post.path || `/blog/${post.slug}`);
+    if (excluded.has(path)) continue;
+    const url = `${BASE_URL}${path}`;
+    if (seenBlogUrls.has(url)) continue;
+    seenBlogUrls.add(url);
+    const dated = safeSitemapDate(post.date, cmsDates.get(path));
+    blogEntries.push({ url, lastModified: dated });
+  }
 
   const staffEntries: MetadataRoute.Sitemap = staffMembers
     .filter((member) => !excluded.has(`/staff/${member.slug}/`))

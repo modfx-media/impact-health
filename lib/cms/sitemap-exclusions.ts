@@ -1,6 +1,7 @@
 import { getPayload, type Where } from "payload";
 import config from "@payload-config";
 import { cmsDatabaseUrl } from "@/lib/cms/env";
+import { isLivePost, publicPostQuery } from "@/lib/cms/live-post";
 import { withCMS } from "@/lib/cms/safe";
 import type { RoutedCollection } from "@/lib/cms/query";
 import { publicPath } from "@/lib/cms/urls";
@@ -51,31 +52,41 @@ export async function cmsSitemapExclusions(): Promise<Set<string>> {
     const excluded = new Set<string>();
 
     for (const collection of collections) {
+      const posts = collection === "posts";
       let result;
       try {
+        const query = posts
+          ? publicPostQuery({ where: exclusionWhere })
+          : { draft: false, overrideAccess: true, where: exclusionWhere };
         result = await payload.find({
           collection,
-          where: exclusionWhere,
+          where: query.where,
           limit: 1000,
           depth: 0,
-          draft: false,
+          draft: query.draft,
+          overrideAccess: query.overrideAccess,
           pagination: false,
         });
       } catch (error) {
         // Meta columns are added by the production migration. Until then,
         // keep honoring the legacy top-level flags.
         console.error("[cms] sitemap meta exclusions", collection, error);
+        const query = posts
+          ? publicPostQuery({ where: legacyExclusionWhere })
+          : { draft: false, overrideAccess: true, where: legacyExclusionWhere };
         result = await payload.find({
           collection,
-          where: legacyExclusionWhere,
+          where: query.where,
           limit: 1000,
           depth: 0,
-          draft: false,
+          draft: query.draft,
+          overrideAccess: query.overrideAccess,
           pagination: false,
         });
       }
 
       for (const doc of result.docs) {
+        if (posts && !isLivePost(doc)) continue;
         const pathValue = docPublicPath(doc);
         if (pathValue) excluded.add(pathValue);
       }
@@ -96,15 +107,28 @@ export async function cmsSitemapLastModified(): Promise<Map<string, Date>> {
     const dates = new Map<string, Date>();
 
     for (const collection of collections) {
-      const result = await payload.find({
-        collection,
-        limit: 1000,
-        depth: 0,
-        draft: false,
-        pagination: false,
-      });
+      const posts = collection === "posts";
+      const query = posts
+        ? publicPostQuery({})
+        : { draft: false, overrideAccess: true, where: undefined as Where | undefined };
+      let result;
+      try {
+        result = await payload.find({
+          collection,
+          where: query.where,
+          limit: 1000,
+          depth: 0,
+          draft: query.draft,
+          overrideAccess: query.overrideAccess,
+          pagination: false,
+        });
+      } catch (error) {
+        console.error("[cms] sitemap dates", collection, error);
+        continue;
+      }
 
       for (const doc of result.docs) {
+        if (posts && !isLivePost(doc)) continue;
         const pathValue = docPublicPath(doc);
         if (!pathValue) continue;
         const source =
