@@ -1,6 +1,7 @@
 import type { MetadataRoute } from "next";
 import { getPublishedBlogPosts } from "@/lib/ranked/posts";
 import { REMOVED_BLOG_SLUGS } from "@/lib/blog-posts";
+import { listedSlugForDuplicateTitle } from "@/lib/cms/blog-seo";
 import { getCmsPublishedPosts } from "@/lib/cms/listed-posts";
 import { staffMembers } from "@/lib/staff-data";
 import { SITE_URL } from "@/lib/site";
@@ -61,6 +62,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   const seenBlogUrls = new Set(blogEntries.map((entry) => entry.url));
   for (const post of cmsPosts) {
     if (!post.slug || REMOVED_BLOG_SLUGS.has(post.slug)) continue;
+    if (listedSlugForDuplicateTitle(post.title, post.slug, publishedPosts)) continue;
     const path = publicPath(post.path || `/blog/${post.slug}`);
     if (excluded.has(path)) continue;
     const url = `${BASE_URL}${path}`;

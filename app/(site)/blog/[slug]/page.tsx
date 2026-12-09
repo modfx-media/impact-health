@@ -1,7 +1,15 @@
 import type { Metadata } from "next";
 import { CMSRoute } from "@/components/cms/CMSRoute";
 import { RenderRoutedContent } from "@/components/cms/RenderRoutedContent";
+import {
+  cmsBlogJsonLd,
+  cmsBlogMetadata,
+  cmsBlogSeoFields,
+  resolveCmsBlogSeo,
+  withListedCanonical,
+} from "@/lib/cms/blog-seo";
 import { cmsMetadata } from "@/lib/cms/metadata";
+import { JsonLd } from "@/components/page/JsonLd";
 import type { ReactNode } from "react";
 import { notFound } from "next/navigation";
 import { draftMode } from "next/headers";
@@ -11,7 +19,7 @@ import { isDatabaseTimeout, isLivePost } from "@/lib/cms/live-post";
 import { findLivePostBySlug, findLivePostSlugs } from "@/lib/cms/query-live-posts";
 import type { RoutedDoc } from "@/lib/cms/query";
 import { blogPostSchemas } from "@/lib/blog-schema";
-import { getPublishedBlogPost, getPublishedBlogSlugs } from "@/lib/ranked/posts";
+import { getPublishedBlogPost, getPublishedBlogPosts, getPublishedBlogSlugs } from "@/lib/ranked/posts";
 import { rankedPostSchema } from "@/lib/ranked/schema";
 import { PageLayout } from "@/components/page/PageLayout";
 import { ServicesOverview } from "@/components/home/ServicesOverview";
@@ -171,6 +179,15 @@ export async function generateMetadata({
         images: [{ url: post.coverImage }],
       },
     };
+  } else {
+    const { isEnabled } = await draftMode();
+    const loaded = await findLivePostBySlug(slug, isEnabled);
+    if (loaded.ok && loaded.doc) {
+      const listed = await getPublishedBlogPosts().catch(() => []);
+      const seo = resolveCmsBlogSeo(cmsBlogSeoFields(loaded.doc), listed);
+      const metadata = await cmsMetadata(`/blog/${slug}`, cmsBlogMetadata(seo));
+      return seo.duplicateOf ? withListedCanonical(metadata, seo.canonicalPath) : metadata;
+    }
   }
   return cmsMetadata(`/blog/${slug}`, fallback);
 }
@@ -229,11 +246,16 @@ async function BlogPostPage({
   }
 
   const cmsPost = await loadLiveCmsPost(slug);
+  const listed = await getPublishedBlogPosts().catch(() => []);
+  const seo = resolveCmsBlogSeo(cmsBlogSeoFields(cmsPost), listed);
   return (
-    <RenderRoutedContent
-      doc={cmsPost as unknown as RoutedDoc}
-      collection="posts"
-    />
+    <>
+      <JsonLd schema={cmsBlogJsonLd(seo)} />
+      <RenderRoutedContent
+        doc={cmsPost as unknown as RoutedDoc}
+        collection="posts"
+      />
+    </>
   );
 }
 
