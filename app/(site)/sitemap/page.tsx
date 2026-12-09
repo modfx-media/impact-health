@@ -4,6 +4,9 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { PageLayout } from "@/components/page/PageLayout";
 import { getPublishedBlogPosts } from "@/lib/ranked/posts";
+import { REMOVED_BLOG_SLUGS } from "@/lib/blog-posts";
+import { getCmsPublishedPosts } from "@/lib/cms/listed-posts";
+import { publicPath } from "@/lib/cms/urls";
 import { staffMembers } from "@/lib/staff-data";
 import {
   AREAS_WE_SERVE_ENABLED,
@@ -110,7 +113,22 @@ function LinkGrid({ items }: { items: { label: string; href: string }[] }) {
 }
 
 async function SitemapPage() {
-  const publishedPosts = await getPublishedBlogPosts().catch(() => []);
+  const [publishedPosts, cmsPosts] = await Promise.all([
+    getPublishedBlogPosts().catch(() => []),
+    getCmsPublishedPosts({ draft: false }),
+  ]);
+  const blogItems = publishedPosts.map((post) => ({
+    label: post.title,
+    href: `/blog/${post.slug}/`,
+  }));
+  const seenBlogHrefs = new Set(blogItems.map((item) => item.href));
+  for (const post of cmsPosts) {
+    if (!post.slug || REMOVED_BLOG_SLUGS.has(post.slug)) continue;
+    const href = publicPath(post.path || `/blog/${post.slug}`);
+    if (seenBlogHrefs.has(href)) continue;
+    seenBlogHrefs.add(href);
+    blogItems.push({ label: post.title, href });
+  }
   const visibleAreaLocations = AREAS_WE_SERVE_ENABLED
     ? areaLocations.filter(
         (location) => !AREAS_WE_SERVE_PILOT_MODE || isPilotLocation(location.slug),
@@ -148,12 +166,7 @@ async function SitemapPage() {
       />
 
       <h2>Blog</h2>
-      <LinkGrid
-        items={publishedPosts.map((post) => ({
-          label: post.title,
-          href: `/blog/${post.slug}/`,
-        }))}
-      />
+      <LinkGrid items={blogItems} />
 
       {visibleAreaLocations.length > 0 ? (
         <h2>Areas We Serve</h2>

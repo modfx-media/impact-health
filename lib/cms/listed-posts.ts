@@ -1,8 +1,6 @@
-﻿import { getPayload } from "payload";
-import config from "@payload-config";
+﻿import { draftMode } from "next/headers";
 import { REMOVED_BLOG_SLUGS } from "@/lib/blog-posts";
-import { cmsDatabaseUrl } from "@/lib/cms/env";
-import { withCMS } from "@/lib/cms/safe";
+import { findLivePosts } from "@/lib/cms/query-live-posts";
 
 export type CmsListedPost = {
   slug: string;
@@ -23,26 +21,30 @@ function mediaUrl(value: unknown): string {
 }
 
 /**
- * Posts published in the CMS (the future-date guard in scheduled-publish.ts
- * keeps not-yet-due posts out). Used to add CMS-authored posts to the blog
- * listing alongside the legacy and Ranked posts.
+ * Live CMS posts for the public blog listing. Draft reads happen only in
+ * draft mode. A database timeout returns no CMS cards and leaves the page up.
  */
-export async function getCmsPublishedPosts(): Promise<CmsListedPost[]> {
-  if (!process.env.PAYLOAD_SECRET || !cmsDatabaseUrl()) return [];
-  return withCMS(async () => {
-    const payload = await getPayload({ config });
-    const result = await payload.find({
-      collection: "posts",
-      depth: 1,
-      draft: false,
-      overrideAccess: false,
-      limit: 500,
-      pagination: false,
-      sort: "-publishDate",
-      where: { _status: { equals: "published" } },
-    });
-    return result.docs.map((raw) => {
-      const doc = raw as unknown as Record<string, any>;
+export async function getCmsPublishedPosts(options?: {
+  draft?: boolean;
+}): Promise<CmsListedPost[]> {
+  let draft = options?.draft === true;
+  if (options?.draft === undefined) {
+    try {
+      draft = (await draftMode()).isEnabled;
+    } catch (error) {
+      console.error("[cms] draftMode", error);
+      draft = false;
+    }
+  }
+  const result = await findLivePosts({
+    draft,
+    depth: 1,
+    limit: 500,
+    sort: "-publishDate",
+  });
+  if (!result.ok) return [];
+  return result.docs
+    .map((doc) => {
       const slug = String(doc.slug ?? "").replace(/^\/+|\/+$/g, "");
       return {
         slug,
@@ -53,6 +55,6 @@ export async function getCmsPublishedPosts(): Promise<CmsListedPost[]> {
         date: String(doc.publishDate ?? doc.createdAt ?? ""),
         path: String(doc.path || `/blog/${slug}`),
       };
-    }).filter((p) => p.slug && !REMOVED_BLOG_SLUGS.has(p.slug));
-  }, []);
+    })
+    .filter((p) => p.slug && !REMOVED_BLOG_SLUGS.has(p.slug));
 }

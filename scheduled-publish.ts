@@ -1,4 +1,5 @@
 import type { CollectionBeforeOperationHook, Config, Field, Plugin, Where } from "payload";
+import { publishDateIsDueWhere } from "@/lib/cms/live-post";
 
 /**
  * Scheduled publishing guard (added 12 Oct 2026).
@@ -30,9 +31,15 @@ function hideFuturePosts(field: string): CollectionBeforeOperationHook {
     if (operation !== "read" && operation !== "count") return args;
     const a = args as { where?: Where; draft?: boolean; overrideAccess?: boolean };
     if (req?.user || a.draft === true) return args;
-    const notFuture: Where = {
-      or: [{ [field]: { exists: false } }, { [field]: { less_than_equal: new Date().toISOString() } }],
-    };
+    const notFuture: Where =
+      field === "publishDate"
+        ? publishDateIsDueWhere()
+        : {
+            or: [
+              { [field]: { exists: false } },
+              { [field]: { less_than_equal: new Date().toISOString() } },
+            ],
+          };
     a.where = a.where ? { and: [a.where, notFuture] } : notFuture;
     return args;
   };
