@@ -2,7 +2,6 @@
 
 import { useMemo, useState } from "react";
 import Link from "next/link";
-import { formatBlogDate } from "@/lib/blog-posts";
 import { BlogCoverImage } from "@/components/blog/BlogCoverImage";
 import { Reveal } from "@/components/motion/Reveal";
 
@@ -86,12 +85,6 @@ export function BlogCategoryFilter({
                   </div>
                   <div className="flex flex-1 flex-col p-6">
                     <div className="flex items-center justify-between gap-2">
-                      <time
-                        dateTime={post.date}
-                        className="text-xs font-semibold tracking-wide text-brand-teal uppercase"
-                      >
-                        {formatBlogDate(post.date)}
-                      </time>
                       <span className="rounded-full bg-zinc-100 px-2.5 py-1 text-[11px] font-semibold tracking-wide text-zinc-600 uppercase">
                         {post.category}
                       </span>

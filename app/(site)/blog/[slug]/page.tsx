@@ -14,7 +14,7 @@ import type { ReactNode } from "react";
 import { notFound } from "next/navigation";
 import { draftMode } from "next/headers";
 import { connection } from "next/server";
-import { blogPosts, formatBlogDate, REMOVED_BLOG_SLUGS } from "@/lib/blog-posts";
+import { blogPosts, REMOVED_BLOG_SLUGS } from "@/lib/blog-posts";
 import { isDatabaseTimeout, isLivePost } from "@/lib/cms/live-post";
 import { findLivePostBySlug, findLivePostSlugs } from "@/lib/cms/query-live-posts";
 import type { RoutedDoc } from "@/lib/cms/query";
@@ -204,7 +204,6 @@ async function BlogPostPage({
 
   if (local && compiled) {
     const schema = blogPostSchemas[slug];
-    const date = published?.publishDate ?? local.date;
     const cover = local.image;
     const coverAlt = local.imageAlt;
     return (
@@ -218,7 +217,7 @@ async function BlogPostPage({
         afterContent={<ServicesOverview />}
       >
         <p className="!mt-0 text-sm font-semibold tracking-wide text-brand-teal uppercase">
-          {formatBlogDate(date)} &middot; Impact Health &amp; Wellness Team
+          Impact Health &amp; Wellness Team
         </p>
         {compiled}
       </PageLayout>
@@ -238,7 +237,7 @@ async function BlogPostPage({
         afterContent={<ServicesOverview />}
       >
         <p className="!mt-0 text-sm font-semibold tracking-wide text-brand-teal uppercase">
-          {formatBlogDate(post.publishDate)} &middot; Impact Health &amp; Wellness Team
+          Impact Health &amp; Wellness Team
         </p>
         {rankedArticleNodes(post)}
       </PageLayout>
