@@ -2053,7 +2053,7 @@ export const blogPostSchemas: Record<string, JsonLdSchema> = {
       "@type": "WebPage",
       "@id": "https://impacthealthoh.com/blog/the-basics-of-mindful-eating/",
       url: "https://impacthealthoh.com/blog/the-basics-of-mindful-eating/",
-      name: "Mindful Eating: Awareness for Better Habits – [CURRENT_YEAR]",
+      name: "Mindful Eating: Awareness for Better Habits",
       isPartOf: {
         "@id": "https://impacthealthoh.com/#website",
       },
