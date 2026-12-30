@@ -1,11 +1,11 @@
 import Link from "next/link";
-import { getPublishedBlogPosts } from "@/lib/ranked/posts";
+import { getPublishedBlogPostsOrFallback } from "@/lib/ranked/posts";
 import { BlogCoverImage } from "@/components/blog/BlogCoverImage";
 import { Reveal } from "@/components/motion/Reveal";
 import { SectionHeading } from "@/components/home/SectionHeading";
 
 export async function BlogPreview() {
-  const posts = await getPublishedBlogPosts();
+  const posts = await getPublishedBlogPostsOrFallback();
   const sorted = [...posts].sort(
     (a, b) => new Date(b.publishDate).getTime() - new Date(a.publishDate).getTime(),
   );

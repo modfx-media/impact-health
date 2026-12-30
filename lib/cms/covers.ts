@@ -44,7 +44,7 @@ async function loadCmsCoverMap(): Promise<Map<string, string>> {
     return map;
   } catch (err) {
     console.error("[cms] failed to load cover images", err);
-    return new Map();
+    throw err;
   } finally {
     await client.end().catch(() => undefined);
   }

@@ -3,10 +3,10 @@ import { cmsMetadata } from "@/lib/cms/metadata";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { PageLayout } from "@/components/page/PageLayout";
-import { getPublishedBlogPosts } from "@/lib/ranked/posts";
+import { getPublishedBlogPostsOrFallback } from "@/lib/ranked/posts";
 import { REMOVED_BLOG_SLUGS } from "@/lib/blog-posts";
 import { listedSlugForDuplicateTitle } from "@/lib/cms/blog-seo";
-import { getCmsPublishedPosts } from "@/lib/cms/listed-posts";
+import { getCmsPublishedPostsOrFallback } from "@/lib/cms/listed-posts";
 import { publicPath } from "@/lib/cms/urls";
 import { staffMembers } from "@/lib/staff-data";
 import {
@@ -115,8 +115,8 @@ function LinkGrid({ items }: { items: { label: string; href: string }[] }) {
 
 async function SitemapPage() {
   const [publishedPosts, cmsPosts] = await Promise.all([
-    getPublishedBlogPosts().catch(() => []),
-    getCmsPublishedPosts(),
+    getPublishedBlogPostsOrFallback(),
+    getCmsPublishedPostsOrFallback(),
   ]);
   const blogItems = publishedPosts.map((post) => ({
     label: post.title,

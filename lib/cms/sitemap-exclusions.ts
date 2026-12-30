@@ -3,7 +3,6 @@ import config from "@payload-config";
 import { cmsDatabaseUrl } from "@/lib/cms/env";
 import { cmsCachedRead } from "@/lib/cms/cache";
 import { isLivePost, publicPostQuery } from "@/lib/cms/live-post";
-import { withCMS } from "@/lib/cms/safe";
 import type { RoutedCollection } from "@/lib/cms/query";
 import { publicPath } from "@/lib/cms/urls";
 
@@ -103,12 +102,10 @@ const loadSitemapExclusions = cmsCachedRead(
 );
 
 export async function cmsSitemapExclusions(): Promise<Set<string>> {
-  return withCMS(async () => {
-    if (!process.env.PAYLOAD_SECRET || !cmsDatabaseUrl()) {
-      return new Set<string>();
-    }
-    return new Set(await loadSitemapExclusions());
-  }, new Set<string>());
+  if (!process.env.PAYLOAD_SECRET || !cmsDatabaseUrl()) {
+    return new Set<string>();
+  }
+  return new Set(await loadSitemapExclusions());
 }
 
 const loadSitemapLastModified = cmsCachedRead(
@@ -163,11 +160,9 @@ const loadSitemapLastModified = cmsCachedRead(
 
 /** Prefer CMS `sourceUpdatedAt` / `updatedAt` for sitemap lastModified. */
 export async function cmsSitemapLastModified(): Promise<Map<string, Date>> {
-  return withCMS(async () => {
-    if (!process.env.PAYLOAD_SECRET || !cmsDatabaseUrl()) {
-      return new Map<string, Date>();
-    }
-    const entries = await loadSitemapLastModified();
-    return new Map(entries.map(([key, value]) => [key, new Date(value)]));
-  }, new Map<string, Date>());
+  if (!process.env.PAYLOAD_SECRET || !cmsDatabaseUrl()) {
+    return new Map<string, Date>();
+  }
+  const entries = await loadSitemapLastModified();
+  return new Map(entries.map(([key, value]) => [key, new Date(value)]));
 }

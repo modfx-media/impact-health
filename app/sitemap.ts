@@ -1,8 +1,9 @@
 import type { MetadataRoute } from "next";
-import { getPublishedBlogPosts } from "@/lib/ranked/posts";
+import { getLocalPublishedBlogPosts, getPublishedBlogPosts } from "@/lib/ranked/posts";
 import { REMOVED_BLOG_SLUGS } from "@/lib/blog-posts";
 import { listedSlugForDuplicateTitle } from "@/lib/cms/blog-seo";
 import { getCmsPublishedPosts } from "@/lib/cms/listed-posts";
+import { isNextProductionBuild } from "@/lib/cms/read-fallback";
 import { staffMembers } from "@/lib/staff-data";
 import { SITE_URL } from "@/lib/site";
 import {
@@ -31,11 +32,13 @@ function safeSitemapDate(value: string, preferred?: Date): Date {
   return Number.isNaN(parsed.getTime()) ? new Date() : parsed;
 }
 
-export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
-  const [excluded, cmsDates] = await Promise.all([
-    cmsSitemapExclusions(),
-    cmsSitemapLastModified(),
-  ]);
+async function buildSitemap(options: {
+  publishedPosts: Awaited<ReturnType<typeof getPublishedBlogPosts>>;
+  cmsPosts: Awaited<ReturnType<typeof getCmsPublishedPosts>>;
+  excluded: Set<string>;
+  cmsDates: Map<string, Date>;
+}): Promise<MetadataRoute.Sitemap> {
+  const { publishedPosts, cmsPosts, excluded, cmsDates } = options;
 
   const staticEntries: MetadataRoute.Sitemap = staticCmsPaths
     .map((cmsPath) => publicPath(cmsPath))
@@ -45,10 +48,6 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
       lastModified: cmsDates.get(path) ?? new Date(),
     }));
 
-  const [publishedPosts, cmsPosts] = await Promise.all([
-    getPublishedBlogPosts().catch(() => []),
-    getCmsPublishedPosts(),
-  ]);
   const blogEntries: MetadataRoute.Sitemap = publishedPosts
     .filter((post) => !excluded.has(`/blog/${post.slug}/`))
     .map((post) => {
@@ -119,4 +118,32 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     : [];
 
   return [...staticEntries, ...blogEntries, ...staffEntries, ...areasWeServeEntries];
+}
+
+async function strictSitemap(): Promise<MetadataRoute.Sitemap> {
+  const [excluded, cmsDates, publishedPosts, cmsPosts] = await Promise.all([
+    cmsSitemapExclusions(),
+    cmsSitemapLastModified(),
+    getPublishedBlogPosts(),
+    getCmsPublishedPosts(),
+  ]);
+  return buildSitemap({ publishedPosts, cmsPosts, excluded, cmsDates });
+}
+
+export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
+  try {
+    return await strictSitemap();
+  } catch (error) {
+    // Runtime regeneration must fail so Next keeps the previous sitemap.
+    // A build with an unreachable CMS or Ranked API may emit the designed
+    // static URL list; the route revalidate and on-demand hooks refresh it.
+    if (!isNextProductionBuild()) throw error;
+    console.error("[sitemap] build fallback", error);
+    return buildSitemap({
+      publishedPosts: getLocalPublishedBlogPosts(),
+      cmsPosts: [],
+      excluded: new Set<string>(),
+      cmsDates: new Map<string, Date>(),
+    });
+  }
 }

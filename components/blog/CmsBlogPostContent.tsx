@@ -7,10 +7,10 @@ import {
   resolveCmsBlogSeo,
 } from "@/lib/cms/blog-seo";
 import type { RoutedDoc } from "@/lib/cms/query";
-import { getPublishedBlogPosts } from "@/lib/ranked/posts";
+import { getPublishedBlogPostsOrFallback } from "@/lib/ranked/posts";
 
 export async function CmsBlogPostContent({ post }: { post: Post }) {
-  const listed = await getPublishedBlogPosts().catch(() => []);
+  const listed = await getPublishedBlogPostsOrFallback();
   const seo = resolveCmsBlogSeo(cmsBlogSeoFields(post), listed);
   return (
     <>

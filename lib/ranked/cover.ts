@@ -198,7 +198,7 @@ async function existingBlobUrl(contentId: string): Promise<string | null> {
       const meta = await head(pathname, token ? { token } : undefined);
       if (meta.url) return meta.url;
     } catch (err) {
-      if (!(err instanceof BlobNotFoundError)) return null;
+      if (!(err instanceof BlobNotFoundError)) throw err;
     }
   }
   return null;
