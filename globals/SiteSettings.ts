@@ -1,9 +1,13 @@
 import type { GlobalConfig } from "payload";
 import { authenticated, anyone } from "@/lib/cms/access";
+import { cmsGlobalAfterChange } from "@/lib/cms/revalidate";
 
 export const SiteSettings: GlobalConfig = {
   slug: "site-settings",
   label: "Site Settings",
+  hooks: {
+    afterChange: [cmsGlobalAfterChange],
+  },
   access: {
     read: anyone,
     update: authenticated,

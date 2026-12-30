@@ -1,6 +1,7 @@
 import type { CollectionConfig } from "payload";
 import { authenticated, authenticatedOrPublished } from "@/lib/cms/access";
 import { normalizeCmsPath } from "@/lib/cms/urls";
+import { cmsAfterChange, cmsAfterDelete } from "@/lib/cms/revalidate";
 import {
   draftVersions,
   importFields,
@@ -27,6 +28,8 @@ export const Pages: CollectionConfig = {
   },
   versions: draftVersions,
   hooks: {
+    afterChange: [cmsAfterChange("pages")],
+    afterDelete: [cmsAfterDelete("pages")],
     beforeValidate: [
       ({ data }) => {
         if (!data) return data;
