@@ -1,6 +1,7 @@
 import { getPayload, type Where } from "payload";
 import config from "@payload-config";
 import { cmsDatabaseUrl } from "@/lib/cms/env";
+import { cmsCachedRead } from "@/lib/cms/cache";
 import { isLivePost, publicPostQuery } from "@/lib/cms/live-post";
 import { withCMS } from "@/lib/cms/safe";
 import type { RoutedCollection } from "@/lib/cms/query";
@@ -42,12 +43,21 @@ const exclusionWhere: Where = {
   ],
 };
 
-export async function cmsSitemapExclusions(): Promise<Set<string>> {
-  return withCMS(async () => {
-    if (!process.env.PAYLOAD_SECRET || !cmsDatabaseUrl()) {
-      return new Set<string>();
-    }
+const publishedStatus: Where = { _status: { equals: "published" } };
 
+function publishedFind(collection: RoutedCollection, where?: Where) {
+  if (collection === "posts") return publicPostQuery({ where });
+  return {
+    draft: false,
+    overrideAccess: false,
+    where: where ? { and: [where, publishedStatus] } : publishedStatus,
+  };
+}
+
+const loadSitemapExclusions = cmsCachedRead(
+  ["cms-sitemap-exclusions"],
+  collections,
+  async (): Promise<string[]> => {
     const payload = await getPayload({ config });
     const excluded = new Set<string>();
 
@@ -55,9 +65,7 @@ export async function cmsSitemapExclusions(): Promise<Set<string>> {
       const posts = collection === "posts";
       let result;
       try {
-        const query = posts
-          ? publicPostQuery({ where: exclusionWhere })
-          : { draft: false, overrideAccess: true, where: exclusionWhere };
+        const query = publishedFind(collection, exclusionWhere);
         result = await payload.find({
           collection,
           where: query.where,
@@ -71,9 +79,7 @@ export async function cmsSitemapExclusions(): Promise<Set<string>> {
         // Meta columns are added by the production migration. Until then,
         // keep honoring the legacy top-level flags.
         console.error("[cms] sitemap meta exclusions", collection, error);
-        const query = posts
-          ? publicPostQuery({ where: legacyExclusionWhere })
-          : { draft: false, overrideAccess: true, where: legacyExclusionWhere };
+        const query = publishedFind(collection, legacyExclusionWhere);
         result = await payload.find({
           collection,
           where: query.where,
@@ -92,25 +98,32 @@ export async function cmsSitemapExclusions(): Promise<Set<string>> {
       }
     }
 
-    return excluded;
+    return [...excluded];
+  },
+);
+
+export async function cmsSitemapExclusions(): Promise<Set<string>> {
+  return withCMS(async () => {
+    if (!process.env.PAYLOAD_SECRET || !cmsDatabaseUrl()) {
+      return new Set<string>();
+    }
+    return new Set(await loadSitemapExclusions());
   }, new Set<string>());
 }
 
-/** Prefer CMS `sourceUpdatedAt` / `updatedAt` for sitemap lastModified. */
-export async function cmsSitemapLastModified(): Promise<Map<string, Date>> {
-  return withCMS(async () => {
-    if (!process.env.PAYLOAD_SECRET || !cmsDatabaseUrl()) {
-      return new Map<string, Date>();
-    }
-
+const loadSitemapLastModified = cmsCachedRead(
+  ["cms-sitemap-last-modified"],
+  collections,
+  async (): Promise<[string, string][]> => {
     const payload = await getPayload({ config });
-    const dates = new Map<string, Date>();
+    const dates = new Map<string, string>();
+    const failures: unknown[] = [];
 
     for (const collection of collections) {
       const posts = collection === "posts";
       const query = posts
         ? publicPostQuery({})
-        : { draft: false, overrideAccess: true, where: undefined as Where | undefined };
+        : publishedFind(collection, undefined);
       let result;
       try {
         result = await payload.find({
@@ -124,6 +137,7 @@ export async function cmsSitemapLastModified(): Promise<Map<string, Date>> {
         });
       } catch (error) {
         console.error("[cms] sitemap dates", collection, error);
+        failures.push(error);
         continue;
       }
 
@@ -137,10 +151,23 @@ export async function cmsSitemapLastModified(): Promise<Map<string, Date>> {
             : typeof doc.updatedAt === "string"
               ? doc.updatedAt
               : null;
-        if (source) dates.set(pathValue, new Date(source));
+        if (source) dates.set(pathValue, source);
       }
     }
 
-    return dates;
+    // A partial map must not be cached for an hour; throwing skips the cache.
+    if (failures.length > 0) throw failures[0];
+    return [...dates.entries()];
+  },
+);
+
+/** Prefer CMS `sourceUpdatedAt` / `updatedAt` for sitemap lastModified. */
+export async function cmsSitemapLastModified(): Promise<Map<string, Date>> {
+  return withCMS(async () => {
+    if (!process.env.PAYLOAD_SECRET || !cmsDatabaseUrl()) {
+      return new Map<string, Date>();
+    }
+    const entries = await loadSitemapLastModified();
+    return new Map(entries.map(([key, value]) => [key, new Date(value)]));
   }, new Map<string, Date>());
 }

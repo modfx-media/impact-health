@@ -22,7 +22,7 @@ import {
 } from "@/lib/cms/sitemap-exclusions";
 
 
-export const revalidate = 300;
+export const revalidate = 3600;
 const BASE_URL = SITE_URL;
 
 function safeSitemapDate(value: string, preferred?: Date): Date {
@@ -47,7 +47,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
 
   const [publishedPosts, cmsPosts] = await Promise.all([
     getPublishedBlogPosts().catch(() => []),
-    getCmsPublishedPosts({ draft: false }),
+    getCmsPublishedPosts(),
   ]);
   const blogEntries: MetadataRoute.Sitemap = publishedPosts
     .filter((post) => !excluded.has(`/blog/${post.slug}/`))

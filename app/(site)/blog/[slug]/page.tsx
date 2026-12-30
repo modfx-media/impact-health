@@ -1,23 +1,18 @@
 import type { Metadata } from "next";
 import { CMSRoute } from "@/components/cms/CMSRoute";
-import { RenderRoutedContent } from "@/components/cms/RenderRoutedContent";
+import { CmsBlogPostContent } from "@/components/blog/CmsBlogPostContent";
 import {
-  cmsBlogJsonLd,
   cmsBlogMetadata,
   cmsBlogSeoFields,
   resolveCmsBlogSeo,
   withListedCanonical,
 } from "@/lib/cms/blog-seo";
 import { cmsMetadata } from "@/lib/cms/metadata";
-import { JsonLd } from "@/components/page/JsonLd";
 import type { ReactNode } from "react";
 import { notFound } from "next/navigation";
-import { draftMode } from "next/headers";
-import { connection } from "next/server";
 import { blogPosts, REMOVED_BLOG_SLUGS } from "@/lib/blog-posts";
 import { isDatabaseTimeout, isLivePost } from "@/lib/cms/live-post";
 import { findLivePostBySlug, findLivePostSlugs } from "@/lib/cms/query-live-posts";
-import type { RoutedDoc } from "@/lib/cms/query";
 import { blogPostSchemas } from "@/lib/blog-schema";
 import { getPublishedBlogPost, getPublishedBlogPosts, getPublishedBlogSlugs } from "@/lib/ranked/posts";
 import { rankedPostSchema } from "@/lib/ranked/schema";
@@ -67,7 +62,7 @@ import { LaserTherapyOptionsForJointPainInWestervilleContent } from "@/component
 import { KneePainCareOptionsPtInjectionsOrSurgeryContent } from "@/components/blog/content/knee-pain-care-options-pt-injections-or-surgery";
 import { RegenerativeMedicineForChronicPainInWestervilleContent } from "@/components/blog/content/regenerative-medicine-for-chronic-pain-in-westerville";
 
-export const revalidate = 300;
+export const revalidate = 3600;
 export const dynamicParams = true;
 
 const contentBySlug: Record<string, ReactNode[]> = {
@@ -180,8 +175,7 @@ export async function generateMetadata({
       },
     };
   } else {
-    const { isEnabled } = await draftMode();
-    const loaded = await findLivePostBySlug(slug, isEnabled);
+    const loaded = await findLivePostBySlug(slug);
     if (loaded.ok && loaded.doc) {
       const listed = await getPublishedBlogPosts().catch(() => []);
       const seo = resolveCmsBlogSeo(cmsBlogSeoFields(loaded.doc), listed);
@@ -245,35 +239,18 @@ async function BlogPostPage({
   }
 
   const cmsPost = await loadLiveCmsPost(slug);
-  const listed = await getPublishedBlogPosts().catch(() => []);
-  const seo = resolveCmsBlogSeo(cmsBlogSeoFields(cmsPost), listed);
-  return (
-    <>
-      <JsonLd schema={cmsBlogJsonLd(seo)} />
-      <RenderRoutedContent
-        doc={cmsPost as unknown as RoutedDoc}
-        collection="posts"
-      />
-    </>
-  );
+  return <CmsBlogPostContent post={cmsPost} />;
 }
 
 async function loadLiveCmsPost(slug: string) {
-  const { isEnabled } = await draftMode();
-  let loaded = await findLivePostBySlug(slug, isEnabled);
-  if (!loaded.ok && isDatabaseTimeout(loaded.error)) {
-    console.error("[cms] blog post lookup timed out", slug, loaded.error);
-    // Stop prerendering so a timeout cannot be cached as notFound() or fail the build.
-    // The lookup runs again on the request.
-    await connection();
-    loaded = await findLivePostBySlug(slug, isEnabled);
-  }
+  const loaded = await findLivePostBySlug(slug);
   if (!loaded.ok) {
+    // Throwing keeps a database failure from being cached as notFound().
     console.error("[cms] blog post lookup failed", slug, loaded.error);
     const error = loaded.error;
     throw error instanceof Error ? error : new Error("Blog post lookup failed");
   }
-  if (!loaded.doc || (!isEnabled && !isLivePost(loaded.doc))) notFound();
+  if (!loaded.doc || !isLivePost(loaded.doc)) notFound();
   return loaded.doc;
 }
 

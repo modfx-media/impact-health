@@ -1,13 +1,9 @@
 import type { ReactNode } from "react";
-import { draftMode } from "next/headers";
-import {
-  queryRoutedContentByPath,
-} from "@/lib/cms/query";
+import { queryRoutedContentByPath } from "@/lib/cms/query";
 import {
   hasDesignedRoute,
   selectCmsRouteView,
 } from "@/lib/cms/route-view";
-import { LivePreviewListener } from "@/components/cms/LivePreviewListener";
 import { RenderRoutedContent } from "@/components/cms/RenderRoutedContent";
 
 /**
@@ -15,6 +11,9 @@ import { RenderRoutedContent } from "@/components/cms/RenderRoutedContent";
  * and does not replace a route that already has a designed component, even
  * when the published doc has a body. CMS blocks render only for a URL with
  * no designed component and a layout that actually has blocks.
+ *
+ * Public renders never read draft content. Draft preview is served by the
+ * `/next/draft` route, so this component stays cacheable.
  */
 export async function CMSRoute({
   path,
@@ -23,10 +22,7 @@ export async function CMSRoute({
   path: string;
   children: ReactNode;
 }) {
-  const [routed, draft] = await Promise.all([
-    queryRoutedContentByPath(path),
-    draftMode(),
-  ]);
+  const routed = await queryRoutedContentByPath(path);
 
   const status = routed?.doc._status;
   const view = selectCmsRouteView({
@@ -39,25 +35,13 @@ export async function CMSRoute({
           },
         }
       : null,
-    draft: draft.isEnabled,
+    draft: false,
     hasDesignedComponent: hasDesignedRoute(children),
   });
 
-  const body =
-    view === "cms" && routed ? (
-      <RenderRoutedContent doc={routed.doc} collection={routed.collection} />
-    ) : (
-      children
-    );
-
-  if (draft.isEnabled && routed) {
-    return (
-      <>
-        <LivePreviewListener />
-        {body}
-      </>
-    );
+  if (view === "cms" && routed) {
+    return <RenderRoutedContent doc={routed.doc} collection={routed.collection} />;
   }
 
-  return body;
+  return children;
 }

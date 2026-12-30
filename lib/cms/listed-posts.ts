@@ -1,4 +1,3 @@
-﻿import { draftMode } from "next/headers";
 import { REMOVED_BLOG_SLUGS } from "@/lib/blog-posts";
 import { findLivePosts } from "@/lib/cms/query-live-posts";
 
@@ -21,23 +20,11 @@ function mediaUrl(value: unknown): string {
 }
 
 /**
- * Live CMS posts for the public blog listing. Draft reads happen only in
- * draft mode. A database timeout returns no CMS cards and leaves the page up.
+ * Live CMS posts for the public blog listing, read from the published cache.
+ * A database failure returns no CMS cards and leaves the page up.
  */
-export async function getCmsPublishedPosts(options?: {
-  draft?: boolean;
-}): Promise<CmsListedPost[]> {
-  let draft = options?.draft === true;
-  if (options?.draft === undefined) {
-    try {
-      draft = (await draftMode()).isEnabled;
-    } catch (error) {
-      console.error("[cms] draftMode", error);
-      draft = false;
-    }
-  }
+export async function getCmsPublishedPosts(): Promise<CmsListedPost[]> {
   const result = await findLivePosts({
-    draft,
     depth: 1,
     limit: 500,
     sort: "-publishDate",
