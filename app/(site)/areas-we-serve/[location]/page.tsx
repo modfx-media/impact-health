@@ -10,6 +10,8 @@ import { areaLocations, getLocationBySlug, getNearbyLocations } from "@/lib/area
 import { areaTopics } from "@/lib/areas-we-serve/topics";
 import { SITE_URL } from "@/lib/site";
 
+export const revalidate = 3600;
+
 export function generateStaticParams() {
   if (!AREAS_WE_SERVE_ENABLED) return [];
   if (AREAS_WE_SERVE_PILOT_MODE) return PILOT_LOCATION_SLUGS.map((slug) => ({ location: slug }));

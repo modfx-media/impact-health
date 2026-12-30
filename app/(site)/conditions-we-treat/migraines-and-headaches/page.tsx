@@ -12,6 +12,8 @@ const fallbackMetadata: Metadata = {
   alternates: { canonical: "/conditions-we-treat/migraines-and-headaches/" },
 };
 
+export const revalidate = 3600;
+
 export async function generateMetadata(): Promise<Metadata> {
   return cmsMetadata("/conditions-we-treat/migraines-and-headaches", fallbackMetadata);
 }

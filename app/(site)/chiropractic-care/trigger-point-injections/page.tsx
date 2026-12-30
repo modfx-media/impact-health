@@ -14,6 +14,8 @@ const fallbackMetadata: Metadata = {
   alternates: { canonical: "/chiropractic-care/trigger-point-injections/" },
 };
 
+export const revalidate = 3600;
+
 export async function generateMetadata(): Promise<Metadata> {
   return cmsMetadata("/chiropractic-care/trigger-point-injections", fallbackMetadata);
 }

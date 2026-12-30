@@ -18,6 +18,8 @@ const fallbackMetadata: Metadata = {
   alternates: { canonical: "/neuropathy-treatments/" },
 };
 
+export const revalidate = 3600;
+
 export async function generateMetadata(): Promise<Metadata> {
   return cmsMetadata("/neuropathy-treatments", fallbackMetadata);
 }

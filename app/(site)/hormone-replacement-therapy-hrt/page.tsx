@@ -18,6 +18,8 @@ const fallbackMetadata: Metadata = {
   alternates: { canonical: "/hormone-replacement-therapy-hrt/" },
 };
 
+export const revalidate = 3600;
+
 export async function generateMetadata(): Promise<Metadata> {
   return cmsMetadata("/hormone-replacement-therapy-hrt", fallbackMetadata);
 }

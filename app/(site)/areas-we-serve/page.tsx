@@ -9,6 +9,8 @@ import { AREAS_WE_SERVE_ENABLED, AREAS_WE_SERVE_PILOT_MODE, isPilotLocation } fr
 import { areaLocations, areaRegions } from "@/lib/areas-we-serve/locations";
 import { SITE_URL } from "@/lib/site";
 
+export const revalidate = 3600;
+
 export async function generateMetadata(): Promise<Metadata> {
   if (!AREAS_WE_SERVE_ENABLED) return {};
 
