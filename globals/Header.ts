@@ -1,5 +1,6 @@
 import type { GlobalConfig } from "payload";
 import { authenticated, anyone } from "@/lib/cms/access";
+import { cmsGlobalAfterChange } from "@/lib/cms/revalidate";
 
 const navLinkFields = [
   { name: "label", type: "text" as const },
@@ -9,6 +10,9 @@ const navLinkFields = [
 
 export const Header: GlobalConfig = {
   slug: "header",
+  hooks: {
+    afterChange: [cmsGlobalAfterChange],
+  },
   access: {
     read: anyone,
     update: authenticated,

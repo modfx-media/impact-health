@@ -122,6 +122,7 @@ async function main() {
           data: data as never,
           draft: true,
           overrideAccess: true,
+          context: { disableRevalidate: true },
         });
         console.log("updated", record.collection, data.path || data.slug);
       } else {
@@ -130,6 +131,7 @@ async function main() {
           data: data as never,
           draft: true,
           overrideAccess: true,
+          context: { disableRevalidate: true },
         });
         console.log("created", record.collection, data.path || data.slug);
       }
@@ -148,6 +150,7 @@ async function main() {
         slug: global.slug as never,
         data: skipMissingRefs(global.data) as never,
         overrideAccess: true,
+        context: { disableRevalidate: true },
       });
       console.log("global", global.slug);
     } catch (error) {

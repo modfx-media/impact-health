@@ -16,6 +16,8 @@ const fallbackMetadata: Metadata = {
   alternates: { canonical: "/anti-aging-wellness/" },
 };
 
+export const revalidate = 3600;
+
 export async function generateMetadata(): Promise<Metadata> {
   return cmsMetadata("/anti-aging-wellness", fallbackMetadata);
 }

@@ -10,6 +10,8 @@ import { BookAppointmentCta } from "@/components/page/BookAppointmentCta";
 import { Reveal } from "@/components/motion/Reveal";
 import { staffMembers } from "@/lib/staff-data";
 
+export const revalidate = 3600;
+
 export function generateStaticParams() {
   return staffMembers.map((member) => ({ slug: member.slug }));
 }

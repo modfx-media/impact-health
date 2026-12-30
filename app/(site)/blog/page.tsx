@@ -12,7 +12,7 @@ import { getCmsPublishedPosts } from "@/lib/cms/listed-posts";
 import { BlogCategoryFilter, type BlogListItem } from "@/components/blog/BlogCategoryFilter";
 import { PageLayout } from "@/components/page/PageLayout";
 
-export const revalidate = 300;
+export const revalidate = 3600;
 
 const fallbackMetadata: Metadata = {
   title: "Blog | Health & Wellness Tips from Impact Health & Wellness",

@@ -16,6 +16,8 @@ const fallbackMetadata: Metadata = {
   },
 };
 
+export const revalidate = 3600;
+
 export async function generateMetadata(): Promise<Metadata> {
   return cmsMetadata("/chiropractic-care/pregnancy-infant-chiropractic-care", fallbackMetadata);
 }

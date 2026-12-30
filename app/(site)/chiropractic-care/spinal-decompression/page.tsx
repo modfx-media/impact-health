@@ -15,6 +15,8 @@ const fallbackMetadata: Metadata = {
   alternates: { canonical: "/chiropractic-care/spinal-decompression/" },
 };
 
+export const revalidate = 3600;
+
 export async function generateMetadata(): Promise<Metadata> {
   return cmsMetadata("/chiropractic-care/spinal-decompression", fallbackMetadata);
 }

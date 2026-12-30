@@ -11,6 +11,8 @@ const fallbackMetadata: Metadata = {
   alternates: { canonical: "/privacy-policy/" },
 };
 
+export const revalidate = 3600;
+
 export async function generateMetadata(): Promise<Metadata> {
   return cmsMetadata("/privacy-policy", fallbackMetadata);
 }

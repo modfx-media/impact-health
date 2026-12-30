@@ -26,6 +26,8 @@ import {
 } from "@/lib/areas-we-serve/content";
 import { buildAreaSchema } from "@/lib/areas-we-serve/schema";
 
+export const revalidate = 3600;
+
 export function generateStaticParams() {
   if (!AREAS_WE_SERVE_ENABLED) return [];
   if (AREAS_WE_SERVE_PILOT_MODE) return PILOT_COMBOS;

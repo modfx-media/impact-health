@@ -8,10 +8,7 @@ import {
   previewAdmin,
   uniqueNullableText,
 } from "@/collections/shared";
-import {
-  revalidatePostAfterChange,
-  revalidatePostAfterDelete,
-} from "@/lib/cms/revalidate-post";
+import { cmsAfterChange, cmsAfterDelete } from "@/lib/cms/revalidate";
 
 export const Posts: CollectionConfig = {
   slug: "posts",
@@ -44,8 +41,8 @@ export const Posts: CollectionConfig = {
         return data;
       },
     ],
-    afterChange: [revalidatePostAfterChange],
-    afterDelete: [revalidatePostAfterDelete],
+    afterChange: [cmsAfterChange("posts")],
+    afterDelete: [cmsAfterDelete("posts")],
   },
   fields: [
     { name: "title", type: "text", required: true },

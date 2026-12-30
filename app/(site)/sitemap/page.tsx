@@ -19,7 +19,7 @@ import { areaLocations } from "@/lib/areas-we-serve/locations";
 import { areaTopics } from "@/lib/areas-we-serve/topics";
 
 
-export const revalidate = 300;
+export const revalidate = 3600;
 const fallbackMetadata: Metadata = {
   title: "Sitemap | Impact Health & Wellness in Westerville, OH",
   description:
@@ -116,7 +116,7 @@ function LinkGrid({ items }: { items: { label: string; href: string }[] }) {
 async function SitemapPage() {
   const [publishedPosts, cmsPosts] = await Promise.all([
     getPublishedBlogPosts().catch(() => []),
-    getCmsPublishedPosts({ draft: false }),
+    getCmsPublishedPosts(),
   ]);
   const blogItems = publishedPosts.map((post) => ({
     label: post.title,
