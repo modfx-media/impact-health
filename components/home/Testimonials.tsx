@@ -42,13 +42,15 @@ export interface TestimonialsViewProps {
   /** Already filtered to 5-star reviews with text and a name. */
   items: GoogleReview[];
   meta: GoogleReviewsMeta;
+  /** Turn off where the page already introduces the reviews. */
+  showHeading?: boolean;
 }
 
 /**
  * Presentational half. `items` must already be 5-star only — this renders five
  * stars on every card and does not re-check the rating.
  */
-export function TestimonialsView({ items, meta }: TestimonialsViewProps) {
+export function TestimonialsView({ items, meta, showHeading = true }: TestimonialsViewProps) {
   if (items.length === 0) return null;
 
   return (
@@ -56,12 +58,15 @@ export function TestimonialsView({ items, meta }: TestimonialsViewProps) {
       <div className="mx-auto max-w-6xl px-6">
         <div className="flex flex-col gap-6 sm:flex-row sm:items-end sm:justify-between">
           <Reveal>
-            <SectionHeading
-              eyebrow="Patient Stories"
-              title="What patients share about Impact Health & Wellness"
-              align="left"
-            />
-            <div className="mt-5 inline-flex items-center gap-2.5 rounded-full border border-brand-navy/10 bg-white px-4 py-2 shadow-sm">
+            {showHeading ? (
+              <SectionHeading
+                eyebrow="Patient Stories"
+                title="What patients share about Impact Health & Wellness"
+                align="left"
+                className="mb-5"
+              />
+            ) : null}
+            <div className="inline-flex items-center gap-2.5 rounded-full border border-brand-navy/10 bg-white px-4 py-2 shadow-sm">
               <GoogleG className="h-5 w-5 shrink-0" />
               <Stars
                 label={`Rated ${meta.rating} out of 5 on Google from ${meta.reviewCount} reviews`}
@@ -123,7 +128,7 @@ export function TestimonialsView({ items, meta }: TestimonialsViewProps) {
  * Self-fetching server wrapper so every existing `<Testimonials />` call site
  * gets live Google data. `cache()` dedupes this to one request per render.
  */
-export async function Testimonials() {
+export async function Testimonials({ showHeading }: { showHeading?: boolean }) {
   const { reviews, meta } = await getDisplayedGoogleReviews();
-  return <TestimonialsView items={reviews} meta={meta} />;
+  return <TestimonialsView items={reviews} meta={meta} showHeading={showHeading} />;
 }

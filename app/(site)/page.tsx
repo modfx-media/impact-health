@@ -132,8 +132,8 @@ async function Home() {
         <ServicesOverview />
         <Conditions />
         <ServiceArea />
-        <Testimonials />
         <VideoStories />
+        <Testimonials showHeading={false} />
         <BlogPreview />
         <MapOfficeHours />
       </main>
