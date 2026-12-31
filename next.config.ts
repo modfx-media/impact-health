@@ -63,6 +63,12 @@ const nextConfig: NextConfig = {
         destination: "/blog/",
         permanent: true,
       },
+      {
+        source: "/blog/hidden-triggers-shoulder-pain/",
+        destination:
+          "/blog/hidden-triggers-of-shoulder-pain-that-call-for-a-westerville-doctor/",
+        permanent: true,
+      },
       { source: "/staff/tara-allen/", destination: "/", permanent: true },
     ];
   },
