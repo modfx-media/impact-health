@@ -7,12 +7,12 @@ const BLOB = "https://e3uqoluifua23xeu.public.blob.vercel-storage.com";
 const stories = [
   {
     src: `${BLOB}/F%20R%201.mp4`,
-    poster: "/images/patient-stories/story-1.jpg",
+    poster: "/images/patient-stories/story-1-10s.jpg",
     label: "patient video story 1",
   },
   {
     src: `${BLOB}/F%20R%202.mp4`,
-    poster: "/images/patient-stories/story-2.jpg",
+    poster: "/images/patient-stories/story-2-4s.jpg",
     label: "patient video story 2",
   },
 ];
