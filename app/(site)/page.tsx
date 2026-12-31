@@ -8,6 +8,7 @@ import { BlogPreview } from "@/components/home/BlogPreview";
 import { ServicesOverview } from "@/components/home/ServicesOverview";
 import { Conditions } from "@/components/home/Conditions";
 import { Testimonials } from "@/components/home/Testimonials";
+import { VideoStories } from "@/components/home/VideoStories";
 import {
   getDisplayedGoogleReviews,
   googleReviewSchema,
@@ -132,6 +133,7 @@ async function Home() {
         <Conditions />
         <ServiceArea />
         <Testimonials />
+        <VideoStories />
         <BlogPreview />
         <MapOfficeHours />
       </main>
