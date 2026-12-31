@@ -7,8 +7,8 @@ import {
   categoryForTitle,
 } from "@/lib/blog-posts";
 import { dedupeBlogListItems } from "@/lib/blog-list";
-import { getPublishedBlogPosts } from "@/lib/ranked/posts";
-import { getCmsPublishedPosts } from "@/lib/cms/listed-posts";
+import { getPublishedBlogPostsOrFallback } from "@/lib/ranked/posts";
+import { getCmsPublishedPostsOrFallback } from "@/lib/cms/listed-posts";
 import { BlogCategoryFilter, type BlogListItem } from "@/components/blog/BlogCategoryFilter";
 import { PageLayout } from "@/components/page/PageLayout";
 
@@ -101,7 +101,10 @@ const schema = [
 ];
 
 async function BlogIndexPage() {
-  const [posts, cmsPosts] = await Promise.all([getPublishedBlogPosts(), getCmsPublishedPosts()]);
+  const [posts, cmsPosts] = await Promise.all([
+    getPublishedBlogPostsOrFallback(),
+    getCmsPublishedPostsOrFallback(),
+  ]);
   const categoryBySlug = new Map(blogPosts.map((p) => [p.slug, p.category]));
 
   const localAndRanked: BlogListItem[] = posts.map((post) => ({

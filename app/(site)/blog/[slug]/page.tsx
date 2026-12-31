@@ -14,7 +14,14 @@ import { blogPosts, REMOVED_BLOG_SLUGS } from "@/lib/blog-posts";
 import { isDatabaseTimeout, isLivePost } from "@/lib/cms/live-post";
 import { findLivePostBySlug, findLivePostSlugs } from "@/lib/cms/query-live-posts";
 import { blogPostSchemas } from "@/lib/blog-schema";
-import { getPublishedBlogPost, getPublishedBlogPosts, getPublishedBlogSlugs } from "@/lib/ranked/posts";
+import {
+  getLocalPublishedBlogSlugs,
+  getPublishedBlogPost,
+  getPublishedBlogPostsOrFallback,
+  getPublishedBlogSlugs,
+} from "@/lib/ranked/posts";
+import { serveReadFallback } from "@/lib/cms/read-fallback";
+import type { BlogPostData } from "@/lib/ranked/types";
 import { rankedPostSchema } from "@/lib/ranked/schema";
 import { PageLayout } from "@/components/page/PageLayout";
 import { ServicesOverview } from "@/components/home/ServicesOverview";
@@ -118,7 +125,7 @@ export async function generateStaticParams() {
     const [ranked, cms] = await Promise.all([
       getPublishedBlogSlugs().catch((error) => {
         console.error("[blog] static params", error);
-        return fallback.map((entry) => entry.slug);
+        return getLocalPublishedBlogSlugs();
       }),
       findLivePostSlugs(),
     ]);
@@ -145,7 +152,15 @@ export async function generateMetadata({
 }): Promise<Metadata> {
   const { slug } = await params;
   const local = blogPosts.find((p) => p.slug === slug);
-  const post = await getPublishedBlogPost(slug);
+  let post: BlogPostData | undefined;
+  try {
+    post = await getPublishedBlogPost(slug);
+  } catch (error) {
+    console.error("[blog] metadata lookup failed", slug, error);
+    if (!local) throw error;
+    await serveReadFallback(null);
+    post = undefined;
+  }
   let fallback: Metadata = {};
   if (local) {
     fallback = {
@@ -176,8 +191,14 @@ export async function generateMetadata({
     };
   } else {
     const loaded = await findLivePostBySlug(slug);
-    if (loaded.ok && loaded.doc) {
-      const listed = await getPublishedBlogPosts().catch(() => []);
+    if (!loaded.ok) {
+      // A DB error is not a missing post: throwing keeps ISR from caching a 404 title.
+      throw loaded.error instanceof Error
+        ? loaded.error
+        : new Error("Blog post lookup failed");
+    }
+    if (loaded.doc) {
+      const listed = await getPublishedBlogPostsOrFallback();
       const seo = resolveCmsBlogSeo(cmsBlogSeoFields(loaded.doc), listed);
       const metadata = await cmsMetadata(`/blog/${slug}`, cmsBlogMetadata(seo));
       return seo.duplicateOf ? withListedCanonical(metadata, seo.canonicalPath) : metadata;
@@ -194,7 +215,17 @@ async function BlogPostPage({
   const { slug } = await params;
   const local = blogPosts.find((p) => p.slug === slug);
   const compiled = contentBySlug[slug];
-  const published = await getPublishedBlogPost(slug);
+  let published: BlogPostData | undefined;
+  try {
+    published = await getPublishedBlogPost(slug);
+  } catch (error) {
+    // A Ranked/Docs/cover failure must not be cached as notFound() for a
+    // CMS-only slug. Local compiled posts can still render uncached.
+    console.error("[blog] published post lookup failed", slug, error);
+    if (!(local && compiled)) throw error;
+    await serveReadFallback(null);
+    published = undefined;
+  }
 
   if (local && compiled) {
     const schema = blogPostSchemas[slug];
